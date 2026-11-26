@@ -18,6 +18,7 @@
 - Git
 - libcpp-httplib-dev 
 - nlohmann-json3-dev 
+- libgtest-dev
 - libssl-dev
 - GITHUB_TOKEN exported to environment
 
@@ -26,7 +27,7 @@
 For Ubuntu, run to install requirements:
 
 ```bash
-sudo apt install clang cmake git libcpp-httplib-dev libssl-dev zlib1g-dev libbrotli-dev nlohmann-json3-dev
+sudo apt install clang cmake git libcpp-httplib-dev libssl-dev zlib1g-dev libbrotli-dev nlohmann-json3-dev libgtest-dev
 ```
 
 Clone the repo:
@@ -35,12 +36,18 @@ Clone the repo:
 git clone "https://github.com/CS3460/github-crawler"
 ```
 
-### Building
+### Building & Testing
 
-To build from a clean checkout, execute:
+To build from a clean checkout and run the automated GoogleTest suite, execute:
 
 ```bash
 ./build.sh
+```
+
+To re-run only the tests after building:
+
+```bash
+ctest --test-dir build --output-on-failure
 ```
 
 ### Running

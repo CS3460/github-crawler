@@ -18,6 +18,7 @@ if(NOT TARGET httplib::httplib)
 endif()
 
 find_package(nlohmann_json CONFIG REQUIRED)
+find_package(GTest REQUIRED)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -52,6 +53,7 @@ target_link_libraries(github_crawler PRIVATE
 )
 
 include(CTest)
+include(GoogleTest)
 enable_testing()
 
 add_executable(test_data_loader
@@ -65,8 +67,9 @@ target_compile_features(test_data_loader PRIVATE cxx_std_20)
 target_compile_options(test_data_loader PRIVATE -Wall -Wextra -Wpedantic)
 target_link_libraries(test_data_loader PRIVATE
     nlohmann_json::nlohmann_json
+    GTest::gtest_main
 )
-add_test(NAME test_data_loader COMMAND test_data_loader)
+gtest_discover_tests(test_data_loader WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
 
 add_executable(test_analyzer
     tests/test_analyzer.cpp
@@ -77,7 +80,10 @@ add_executable(test_analyzer
 target_include_directories(test_analyzer PRIVATE src)
 target_compile_features(test_analyzer PRIVATE cxx_std_20)
 target_compile_options(test_analyzer PRIVATE -Wall -Wextra -Wpedantic)
-add_test(NAME test_analyzer COMMAND test_analyzer)
+target_link_libraries(test_analyzer PRIVATE
+    GTest::gtest_main
+)
+gtest_discover_tests(test_analyzer WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
 
 add_executable(test_exporter
     tests/test_exporter.cpp
@@ -90,5 +96,6 @@ target_compile_features(test_exporter PRIVATE cxx_std_20)
 target_compile_options(test_exporter PRIVATE -Wall -Wextra -Wpedantic)
 target_link_libraries(test_exporter PRIVATE
     nlohmann_json::nlohmann_json
+    GTest::gtest_main
 )
-add_test(NAME test_exporter COMMAND test_exporter)
+gtest_discover_tests(test_exporter WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})

@@ -1,84 +1,67 @@
 #include "data_loader.hpp"
 
-#include <cstdlib>
+#include <gtest/gtest.h>
+
 #include <filesystem>
 #include <fstream>
-#include <iostream>
+#include <stdexcept>
+#include <string>
 
-#define TEST_ASSERT(cond, msg) \
-    do \
-    { \
-        if (!(cond)) \
-        { \
-            std::cerr << "Assertion failed: " << (msg) << " (" << #cond << ") at " << __FILE__ << ":" << __LINE__ << '\n'; \
-            std::exit(1); \
-        } \
-    } while (false)
-
-void test_load_nonexistent_file()
+namespace
 {
-    bool threw = false;
-    try
+    struct TempFile
     {
-        DataLoader::load_repositories("nonexistent_file_12345.json");
-    }
-    catch (const std::runtime_error &)
-    {
-        threw = true;
-    }
-    TEST_ASSERT(threw, "DataLoader should throw when file does not exist");
-    std::cout << "PASS: test_load_nonexistent_file\n";
+        std::filesystem::path path;
+
+        explicit TempFile(const std::string &filename)
+            : path(std::filesystem::temp_directory_path() / filename)
+        {
+        }
+
+        ~TempFile()
+        {
+            std::error_code ec;
+            std::filesystem::remove(path, ec);
+        }
+    };
+} // namespace
+
+TEST(DataLoaderTest, LoadNonexistentFileThrows)
+{
+    const auto missing = std::filesystem::temp_directory_path() / "nonexistent_file_12345.json";
+    EXPECT_THROW(DataLoader::load_repositories(missing), std::runtime_error);
 }
 
-void test_load_invalid_json()
+TEST(DataLoaderTest, LoadInvalidJsonThrows)
 {
-    const std::filesystem::path temp_file = "test_invalid.json";
+    TempFile temp("github_crawler_test_invalid.json");
     {
-        std::ofstream out(temp_file);
+        std::ofstream out(temp.path);
+        ASSERT_TRUE(out.is_open());
         out << "{ not valid json ";
     }
 
-    bool threw = false;
-    try
-    {
-        DataLoader::load_repositories(temp_file);
-    }
-    catch (const std::runtime_error &)
-    {
-        threw = true;
-    }
-    std::filesystem::remove(temp_file);
-    TEST_ASSERT(threw, "DataLoader should throw when JSON is malformed");
-    std::cout << "PASS: test_load_invalid_json\n";
+    EXPECT_THROW(DataLoader::load_repositories(temp.path), std::runtime_error);
 }
 
-void test_load_non_array_json()
+TEST(DataLoaderTest, LoadNonArrayJsonThrows)
 {
-    const std::filesystem::path temp_file = "test_non_array.json";
+    TempFile temp("github_crawler_test_non_array.json");
     {
-        std::ofstream out(temp_file);
-        out << "{\"error\": \"not an array\"}";
+        std::ofstream out(temp.path);
+        ASSERT_TRUE(out.is_open());
+        out << R"({"error": "not an array"})";
     }
 
-    bool threw = false;
-    try
-    {
-        DataLoader::load_repositories(temp_file);
-    }
-    catch (const std::runtime_error &)
-    {
-        threw = true;
-    }
-    std::filesystem::remove(temp_file);
-    TEST_ASSERT(threw, "DataLoader should throw when root JSON is not an array");
-    std::cout << "PASS: test_load_non_array_json\n";
+    EXPECT_THROW(DataLoader::load_repositories(temp.path), std::runtime_error);
 }
 
-void test_load_valid_sample()
+TEST(DataLoaderTest, LoadValidSample)
 {
-    const std::filesystem::path temp_file = "test_sample.json";
+    TempFile temp("github_crawler_test_sample.json");
     {
-        std::ofstream out(temp_file);
+        std::ofstream out(temp.path);
+        ASSERT_TRUE(out.is_open());
         out << R"([
             {
                 "owner": "test-owner",
@@ -94,45 +77,30 @@ void test_load_valid_sample()
         ])";
     }
 
-    const auto repos = DataLoader::load_repositories(temp_file);
-    std::filesystem::remove(temp_file);
-
-    TEST_ASSERT(repos.size() == 1, "Expected exactly 1 repository loaded");
-    TEST_ASSERT(repos[0].owner == "test-owner", "Owner must match");
-    TEST_ASSERT(repos[0].name == "test-repo", "Name must match");
-    TEST_ASSERT(repos[0].stars == 42, "Stars must match");
-    TEST_ASSERT(repos[0].forks == 10, "Forks must match");
-    TEST_ASSERT(repos[0].language == "C++", "Language must match");
-    TEST_ASSERT(repos[0].size == 1024, "Size must match");
-    TEST_ASSERT(repos[0].updated_at == "2026-09-30T10:00:00Z", "Updated at must match");
-    TEST_ASSERT(repos[0].url == "https://github.com/test-owner/test-repo", "URL must match");
-    std::cout << "PASS: test_load_valid_sample\n";
+    const auto repos = DataLoader::load_repositories(temp.path);
+    ASSERT_EQ(repos.size(), 1U);
+    EXPECT_EQ(repos[0].owner, "test-owner");
+    EXPECT_EQ(repos[0].name, "test-repo");
+    EXPECT_EQ(repos[0].description, "A sample description");
+    EXPECT_EQ(repos[0].stars, 42U);
+    EXPECT_EQ(repos[0].forks, 10U);
+    EXPECT_EQ(repos[0].language, "C++");
+    EXPECT_EQ(repos[0].size, 1024U);
+    EXPECT_EQ(repos[0].updated_at, "2026-09-30T10:00:00Z");
+    EXPECT_EQ(repos[0].url, "https://github.com/test-owner/test-repo");
 }
 
-void test_load_m1_dataset()
+TEST(DataLoaderTest, LoadM1Dataset)
 {
     if (!std::filesystem::exists("repositories.json"))
     {
-        std::cout << "SKIP: repositories.json not found in working directory\n";
-        return;
+        GTEST_SKIP() << "repositories.json not found in working directory";
     }
 
     const auto repos = DataLoader::load_repositories("repositories.json");
-    TEST_ASSERT(repos.size() == 100, "Expected 100 repositories in repositories.json");
-    TEST_ASSERT(!repos[0].owner.empty(), "Owner must not be empty");
-    TEST_ASSERT(!repos[0].name.empty(), "Name must not be empty");
-    TEST_ASSERT(repos[0].stars > 0, "Stars should be greater than 0");
-    std::cout << "PASS: test_load_m1_dataset (loaded " << repos.size() << " repositories)\n";
-}
-
-int main()
-{
-    std::cout << "=== Running DataLoader Tests ===\n";
-    test_load_nonexistent_file();
-    test_load_invalid_json();
-    test_load_non_array_json();
-    test_load_valid_sample();
-    test_load_m1_dataset();
-    std::cout << "All DataLoader tests passed successfully!\n";
-    return 0;
+    EXPECT_EQ(repos.size(), 100U);
+    ASSERT_FALSE(repos.empty());
+    EXPECT_FALSE(repos[0].owner.empty());
+    EXPECT_FALSE(repos[0].name.empty());
+    EXPECT_GT(repos[0].stars, 0U);
 }
