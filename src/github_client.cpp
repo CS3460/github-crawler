@@ -1,10 +1,10 @@
 #include "github_client.hpp"
+#include "repository_parser.hpp"
 
-#include <httplib.h>
 #include <cstdlib>
-#include <iostream>
+#include <stdexcept>
 #include <string>
-#include <utility>
+#include <vector>
 
 namespace
 {
@@ -36,50 +36,43 @@ namespace
 
         return encoded;
     }
+} // namespace
 
-}
-
-GitHubClient::GitHubClient(std::string base_url)
-    : base_url_(std::move(base_url))
+GitHubClient::GitHubClient(const IHttpTransport &transport)
+    : transport_(transport)
 {
 }
 
-std::string GitHubClient::fetch_repositories_json(const SearchOptions &options) const
+std::vector<Repository> GitHubClient::search(const SearchOptions &options) const
 {
-    return fetch_repositories_json(options.query, options.count);
-}
-
-std::string GitHubClient::fetch_repositories_json(const std::string &query, std::size_t count) const
-{
-    httplib::Client client(base_url_);
-    client.set_connection_timeout(10, 0);
-    client.set_read_timeout(30, 0);
-
     const std::string path = "/search/repositories?q=" +
-                             encode_query_component(query) + "&per_page=" + std::to_string(count);
+                             encode_query_component(options.query) +
+                             "&per_page=" + std::to_string(options.count);
 
-    httplib::Headers headers{
+    HttpHeaders headers{
         {"Accept", "application/vnd.github+json"},
         {"X-GitHub-Api-Version", "2026-03-10"},
         {"User-Agent", "cs3460-github-crawler"}};
 
-    if (const char *token = std::getenv("GITHUB_TOKEN"))
+    if (const char *token = std::getenv("GITHUB_TOKEN"); token != nullptr && token[0] != '\0')
     {
-        headers.emplace("Authorization", std::string("Bearer ") + token);
+        headers.emplace_back("Authorization", std::string("Bearer ") + token);
     }
 
-    const auto result = client.Get(path, headers);
-    if (!result)
+    const HttpResponse response = transport_.get(path, headers);
+    if (!response.transport_ok)
     {
-        std::cerr << "GitHub request failed due to a network or TLS error.\n";
-        return {};
-    }
-    if (result->status != 200)
-    {
-        std::cerr << "GitHub API returned HTTP " << result->status << ".\n"
-                  << result->body << '\n';
-        return {};
+        throw std::runtime_error(
+            response.error_message.empty()
+                ? "GitHub request failed due to a network or TLS error."
+                : response.error_message);
     }
 
-    return result->body;
+    if (response.status != 200)
+    {
+        throw std::runtime_error(
+            "GitHub API returned HTTP " + std::to_string(response.status) + ": " + response.body);
+    }
+
+    return RepositoryParser::parse(response.body);
 }

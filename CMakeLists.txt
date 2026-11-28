@@ -27,6 +27,7 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 add_executable(github_crawler 
             src/main.cpp
+            src/http_transport.cpp
             src/github_client.cpp
             src/repository_parser.cpp
             src/repository_store.cpp
@@ -35,6 +36,7 @@ add_executable(github_crawler
             src/reporter.cpp
             src/exporter.cpp
             src/repository.hpp
+            src/http_transport.hpp
             src/github_client.hpp
             src/repository_parser.hpp
             src/repository_store.hpp
@@ -99,3 +101,21 @@ target_link_libraries(test_exporter PRIVATE
     GTest::gtest_main
 )
 gtest_discover_tests(test_exporter WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+
+add_executable(test_github_client
+    tests/test_github_client.cpp
+    src/github_client.cpp
+    src/repository_parser.cpp
+    src/repository.hpp
+    src/http_transport.hpp
+    src/github_client.hpp
+    src/repository_parser.hpp
+)
+target_include_directories(test_github_client PRIVATE src)
+target_compile_features(test_github_client PRIVATE cxx_std_20)
+target_compile_options(test_github_client PRIVATE -Wall -Wextra -Wpedantic)
+target_link_libraries(test_github_client PRIVATE
+    nlohmann_json::nlohmann_json
+    GTest::gtest_main
+)
+gtest_discover_tests(test_github_client WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})

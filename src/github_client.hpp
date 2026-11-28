@@ -1,19 +1,18 @@
 #pragma once
 
+#include "http_transport.hpp"
 #include "repository.hpp"
 
-#include <cstddef>
-#include <string>
+#include <vector>
 
-// Client for querying the GitHub REST API.
+// Client for querying the GitHub REST API via an injected HTTP transport.
 class GitHubClient
 {
 public:
-    explicit GitHubClient(std::string base_url = "https://api.github.com");
+    explicit GitHubClient(const IHttpTransport &transport);
 
-    std::string fetch_repositories_json(const SearchOptions &options) const;
-    std::string fetch_repositories_json(const std::string &query, std::size_t count) const;
+    std::vector<Repository> search(const SearchOptions &options) const;
 
 private:
-    std::string base_url_;
+    const IHttpTransport &transport_;
 };

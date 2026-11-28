@@ -2,6 +2,7 @@
 #include "data_loader.hpp"
 #include "exporter.hpp"
 #include "github_client.hpp"
+#include "http_transport.hpp"
 #include "reporter.hpp"
 #include "repository.hpp"
 #include "repository_parser.hpp"
@@ -186,21 +187,17 @@ namespace
 
     int run_crawl_mode(const SearchOptions &options)
     {
-        GitHubClient client;
-        const std::string body = client.fetch_repositories_json(options);
-        if (body.empty())
-        {
-            return 1;
-        }
+        HttplibTransport transport;
+        GitHubClient client(transport);
 
         std::vector<Repository> repositories;
         try
         {
-            repositories = RepositoryParser::parse(body);
+            repositories = client.search(options);
         }
         catch (const std::exception &error)
         {
-            std::cerr << "Failed to parse GitHub response: " << error.what() << '\n';
+            std::cerr << "GitHub crawl failed: " << error.what() << '\n';
             return 1;
         }
 
