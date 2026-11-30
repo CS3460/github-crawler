@@ -31,7 +31,6 @@ add_executable(github_crawler
             src/github_client.cpp
             src/repository_parser.cpp
             src/repository_store.cpp
-            src/data_loader.cpp
             src/analyzer.cpp
             src/reporter.cpp
             src/exporter.cpp
@@ -40,7 +39,6 @@ add_executable(github_crawler
             src/github_client.hpp
             src/repository_parser.hpp
             src/repository_store.hpp
-            src/data_loader.hpp
             src/analyzer.hpp
             src/reporter.hpp
             src/exporter.hpp)
@@ -58,20 +56,34 @@ include(CTest)
 include(GoogleTest)
 enable_testing()
 
-add_executable(test_data_loader
-    tests/test_data_loader.cpp
-    src/data_loader.cpp
+add_executable(test_repository_store
+    tests/test_repository_store.cpp
+    src/repository_store.cpp
     src/repository.hpp
-    src/data_loader.hpp
+    src/repository_store.hpp
 )
-target_include_directories(test_data_loader PRIVATE src)
-target_compile_features(test_data_loader PRIVATE cxx_std_20)
-target_compile_options(test_data_loader PRIVATE -Wall -Wextra -Wpedantic)
-target_link_libraries(test_data_loader PRIVATE
+target_include_directories(test_repository_store PRIVATE src)
+target_compile_features(test_repository_store PRIVATE cxx_std_20)
+target_compile_options(test_repository_store PRIVATE -Wall -Wextra -Wpedantic)
+target_link_libraries(test_repository_store PRIVATE
     nlohmann_json::nlohmann_json
     GTest::gtest_main
 )
-gtest_discover_tests(test_data_loader WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+gtest_discover_tests(test_repository_store WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+
+add_executable(test_reporter
+    tests/test_reporter.cpp
+    src/reporter.cpp
+    src/repository.hpp
+    src/reporter.hpp
+)
+target_include_directories(test_reporter PRIVATE src)
+target_compile_features(test_reporter PRIVATE cxx_std_20)
+target_compile_options(test_reporter PRIVATE -Wall -Wextra -Wpedantic)
+target_link_libraries(test_reporter PRIVATE
+    GTest::gtest_main
+)
+gtest_discover_tests(test_reporter WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
 
 add_executable(test_analyzer
     tests/test_analyzer.cpp

@@ -32,10 +32,10 @@ namespace
         return escaped;
     }
 
-}
+} // namespace
 
 bool Exporter::export_json(const std::vector<Repository> &repositories,
-                           const std::filesystem::path &path)
+                           const std::filesystem::path &path) const
 {
     nlohmann::json output = nlohmann::json::array();
     for (const auto &r : repositories)
@@ -61,7 +61,7 @@ bool Exporter::export_json(const std::vector<Repository> &repositories,
 }
 
 bool Exporter::export_csv(const std::vector<Repository> &repositories,
-                          const std::filesystem::path &path)
+                          const std::filesystem::path &path) const
 {
     std::ofstream file(path);
     if (!file.is_open())
@@ -87,7 +87,7 @@ bool Exporter::export_csv(const std::vector<Repository> &repositories,
 
 bool Exporter::export_repositories(const std::vector<Repository> &repositories,
                                    const std::filesystem::path &path,
-                                   std::string_view format)
+                                   std::string_view format) const
 {
     if (format == "csv" || (format.empty() && path.extension() == ".csv"))
     {

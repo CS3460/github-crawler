@@ -1,5 +1,4 @@
 #include "analyzer.hpp"
-#include "data_loader.hpp"
 #include "exporter.hpp"
 #include "github_client.hpp"
 #include "http_transport.hpp"
@@ -201,8 +200,11 @@ namespace
             return 1;
         }
 
-        print_repositories(repositories);
-        if (!save_repositories(repositories, "repositories.json"))
+        Reporter reporter;
+        reporter.print_crawl_results(repositories);
+
+        RepositoryStore store;
+        if (!store.save(repositories, "repositories.json"))
         {
             std::cerr << "Could not write repositories.json.\n";
             return 1;
@@ -234,10 +236,11 @@ int main(int argc, char *argv[])
     }
 
     // 1. Local dataset loading
+    RepositoryStore store;
     std::vector<Repository> repositories;
     try
     {
-        repositories = DataLoader::load_repositories(options.analysis_options.dataset_path);
+        repositories = store.load(options.analysis_options.dataset_path);
     }
     catch (const std::exception &error)
     {
@@ -258,14 +261,16 @@ int main(int argc, char *argv[])
     }
 
     // 3. Analysis output: Terminal report
-    Reporter::print_report(selected, repositories.size(), options.analysis_options);
+    Reporter reporter;
+    reporter.print_report(selected, repositories.size(), options.analysis_options);
 
     // 4. Analysis output: Export to JSON or CSV
     if (!options.analysis_options.export_path.empty())
     {
-        if (!Exporter::export_repositories(selected,
-                                           options.analysis_options.export_path,
-                                           options.analysis_options.export_format))
+        Exporter exporter;
+        if (!exporter.export_repositories(selected,
+                                          options.analysis_options.export_path,
+                                          options.analysis_options.export_format))
         {
             std::cerr << "Failed to export selected repositories to "
                       << options.analysis_options.export_path << '\n';

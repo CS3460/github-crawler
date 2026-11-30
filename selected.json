@@ -1,0 +1,112 @@
+[
+  {
+    "description": "Master programming by recreating your favorite technologies from scratch.",
+    "forks": 51713,
+    "language": "Markdown",
+    "name": "build-your-own-x",
+    "owner": "codecrafters-io",
+    "size": 1086,
+    "stars": 550705,
+    "updated_at": "2026-09-30T03:40:10Z",
+    "url": "https://github.com/codecrafters-io/build-your-own-x"
+  },
+  {
+    "description": "😎 Awesome lists about all kinds of interesting topics [NOTE: Pull requests are temporarily disabled until I have a chance to catch up with the existing ones]",
+    "forks": 37174,
+    "language": "",
+    "name": "awesome",
+    "owner": "sindresorhus",
+    "size": 1566,
+    "stars": 512518,
+    "updated_at": "2026-09-30T03:49:18Z",
+    "url": "https://github.com/sindresorhus/awesome"
+  },
+  {
+    "description": "A collective list of free APIs",
+    "forks": 53527,
+    "language": "Python",
+    "name": "public-apis",
+    "owner": "public-apis",
+    "size": 9934,
+    "stars": 484440,
+    "updated_at": "2026-09-30T03:38:17Z",
+    "url": "https://github.com/public-apis/public-apis"
+  },
+  {
+    "description": "freeCodeCamp.org's open-source codebase and curriculum. Learn math, programming, and computer science for free.",
+    "forks": 47836,
+    "language": "TypeScript",
+    "name": "freeCodeCamp",
+    "owner": "freeCodeCamp",
+    "size": 581564,
+    "stars": 456542,
+    "updated_at": "2026-09-30T03:44:42Z",
+    "url": "https://github.com/freeCodeCamp/freeCodeCamp"
+  },
+  {
+    "description": ":books: Freely available programming books",
+    "forks": 66870,
+    "language": "Python",
+    "name": "free-programming-books",
+    "owner": "EbookFoundation",
+    "size": 21940,
+    "stars": 398174,
+    "updated_at": "2026-09-30T03:32:17Z",
+    "url": "https://github.com/EbookFoundation/free-programming-books"
+  },
+  {
+    "description": "The AI that really does things. Any OS. Any Platform. The lobster way. 🦞 ",
+    "forks": 82199,
+    "language": "TypeScript",
+    "name": "openclaw",
+    "owner": "openclaw",
+    "size": 7144309,
+    "stars": 390805,
+    "updated_at": "2026-09-30T03:49:59Z",
+    "url": "https://github.com/openclaw/openclaw"
+  },
+  {
+    "description": "Learn how to design large-scale systems. Prep for the system design interview.  Includes Anki flashcards.",
+    "forks": 58685,
+    "language": "Python",
+    "name": "system-design-primer",
+    "owner": "donnemartin",
+    "size": 11273,
+    "stars": 372557,
+    "updated_at": "2026-09-30T03:15:22Z",
+    "url": "https://github.com/donnemartin/system-design-primer"
+  },
+  {
+    "description": "Interactive roadmaps, guides and other educational content to help developers grow in their careers.",
+    "forks": 45013,
+    "language": "TypeScript",
+    "name": "developer-roadmap",
+    "owner": "nilbuild",
+    "size": 363841,
+    "stars": 368529,
+    "updated_at": "2026-09-30T03:36:12Z",
+    "url": "https://github.com/nilbuild/developer-roadmap"
+  },
+  {
+    "description": "A complete computer science study plan to become a software engineer.",
+    "forks": 84896,
+    "language": "",
+    "name": "coding-interview-university",
+    "owner": "jwasham",
+    "size": 22700,
+    "stars": 362133,
+    "updated_at": "2026-09-30T03:23:49Z",
+    "url": "https://github.com/jwasham/coding-interview-university"
+  },
+  {
+    "description": "The definitive list that answers \"I want to do X in Python, which tool should I use?\"",
+    "forks": 28832,
+    "language": "Python",
+    "name": "awesome-python",
+    "owner": "vinta",
+    "size": 6450,
+    "stars": 324132,
+    "updated_at": "2026-09-30T03:36:15Z",
+    "url": "https://github.com/vinta/awesome-python"
+  }
+]
