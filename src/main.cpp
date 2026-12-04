@@ -249,10 +249,11 @@ int main(int argc, char *argv[])
     }
 
     // 2. Repository analysis: Filter -> Sort -> Top N
+    RepositoryAnalyzer analyzer;
     std::vector<Repository> selected;
     try
     {
-        selected = analyze_repositories(repositories, options.analysis_options);
+        selected = analyzer.analyze(repositories, options.analysis_options);
     }
     catch (const std::exception &error)
     {

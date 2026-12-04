@@ -25,21 +25,23 @@ namespace
     }
 } // namespace
 
-TEST(AnalyzerTest, FilterMinStars)
+// T8 — Filter boundaries
+TEST(AnalyzerTest, FilterStarBoundariesInclusive)
 {
     const std::vector repos = {
-        make_repo("a", "r1", 50, 10, "C++", "2026-01-01T00:00:00Z"),
-        make_repo("b", "r2", 150, 20, "C++", "2026-01-02T00:00:00Z"),
-        make_repo("c", "r3", 300, 30, "Python", "2026-01-03T00:00:00Z"),
+        make_repo("a", "below", 99, 10, "C++", "2026-01-01T00:00:00Z"),
+        make_repo("b", "equal", 100, 20, "C++", "2026-01-02T00:00:00Z"),
+        make_repo("c", "above", 101, 30, "Python", "2026-01-03T00:00:00Z"),
     };
 
     AnalysisOptions options;
     options.min_stars = 100;
 
-    const auto filtered = filter_repositories(repos, options);
+    RepositoryAnalyzer analyzer;
+    const auto filtered = analyzer.filter(repos, options);
     ASSERT_EQ(filtered.size(), 2U);
-    EXPECT_EQ(filtered[0].stars, 150U);
-    EXPECT_EQ(filtered[1].stars, 300U);
+    EXPECT_EQ(filtered[0].name, "equal");
+    EXPECT_EQ(filtered[1].name, "above");
 }
 
 TEST(AnalyzerTest, FilterLanguageCaseInsensitiveAndEmpty)
@@ -50,24 +52,27 @@ TEST(AnalyzerTest, FilterLanguageCaseInsensitiveAndEmpty)
         make_repo("c", "r3", 300, 30, "Rust", "2026-01-03T00:00:00Z"),
     };
 
+    RepositoryAnalyzer analyzer;
+
     AnalysisOptions options1;
     options1.language = "c++";
-    const auto filtered1 = filter_repositories(repos, options1);
+    const auto filtered1 = analyzer.filter(repos, options1);
     ASSERT_EQ(filtered1.size(), 1U);
     EXPECT_EQ(filtered1[0].name, "r1");
 
     AnalysisOptions options2;
     options2.language = "PYTHON";
-    const auto filtered2 = filter_repositories(repos, options2);
+    const auto filtered2 = analyzer.filter(repos, options2);
     ASSERT_EQ(filtered2.size(), 1U);
     EXPECT_EQ(filtered2[0].name, "r2");
 
     AnalysisOptions options3;
     options3.language = "";
-    const auto filtered3 = filter_repositories(repos, options3);
+    const auto filtered3 = analyzer.filter(repos, options3);
     EXPECT_EQ(filtered3.size(), 3U);
 }
 
+// T9 — Sorting and ties
 TEST(AnalyzerTest, SortStarsWithTieBreaker)
 {
     std::vector repos = {
@@ -77,7 +82,8 @@ TEST(AnalyzerTest, SortStarsWithTieBreaker)
         make_repo("beta", "top", 500, 10, "C++", "2026-01-01T00:00:00Z"),
     };
 
-    sort_repositories(repos, "stars");
+    RepositoryAnalyzer analyzer;
+    analyzer.sort(repos, "stars");
 
     ASSERT_EQ(repos.size(), 4U);
     EXPECT_EQ(repos[0].name, "top");
@@ -98,7 +104,8 @@ TEST(AnalyzerTest, SortForksWithTieBreaker)
         make_repo("c", "top", 10, 200, "C++", "2026-01-01T00:00:00Z"),
     };
 
-    sort_repositories(repos, "forks");
+    RepositoryAnalyzer analyzer;
+    analyzer.sort(repos, "forks");
 
     ASSERT_EQ(repos.size(), 3U);
     EXPECT_EQ(repos[0].name, "top");
@@ -115,7 +122,8 @@ TEST(AnalyzerTest, SortUpdatedWithTieBreaker)
         make_repo("b", "same_time", 10, 10, "C++", "2026-09-30T12:00:00Z"),
     };
 
-    sort_repositories(repos, "updated");
+    RepositoryAnalyzer analyzer;
+    analyzer.sort(repos, "updated");
 
     ASSERT_EQ(repos.size(), 3U);
     EXPECT_EQ(repos[0].name, "newer");
@@ -125,7 +133,30 @@ TEST(AnalyzerTest, SortUpdatedWithTieBreaker)
     EXPECT_EQ(repos[2].name, "older");
 }
 
-TEST(AnalyzerTest, TopNTruncation)
+TEST(AnalyzerTest, InvalidSortKeyThrows)
+{
+    std::vector<Repository> repos;
+    RepositoryAnalyzer analyzer;
+    EXPECT_THROW(analyzer.sort(repos, "invalid_key"), std::invalid_argument);
+}
+
+// T10 — Top-N edges
+TEST(AnalyzerTest, TopNZeroReturnsEmpty)
+{
+    const std::vector repos = {
+        make_repo("a", "r1", 100, 10, "C++", "2026-01-01T00:00:00Z"),
+        make_repo("b", "r2", 200, 20, "C++", "2026-01-02T00:00:00Z"),
+    };
+
+    AnalysisOptions options;
+    options.top_n = 0;
+
+    RepositoryAnalyzer analyzer;
+    const auto result = analyzer.analyze(repos, options);
+    EXPECT_TRUE(result.empty());
+}
+
+TEST(AnalyzerTest, TopNLessThanMatches)
 {
     std::vector<Repository> repos;
     for (std::size_t i = 1; i <= 20; ++i)
@@ -136,12 +167,30 @@ TEST(AnalyzerTest, TopNTruncation)
     AnalysisOptions options;
     options.top_n = 5;
 
-    const auto result = analyze_repositories(repos, options);
+    RepositoryAnalyzer analyzer;
+    const auto result = analyzer.analyze(repos, options);
     ASSERT_EQ(result.size(), 5U);
     EXPECT_EQ(result[0].stars, 200U);
 }
 
-TEST(AnalyzerTest, TopNFewerThanN)
+TEST(AnalyzerTest, TopNEqualToMatches)
+{
+    const std::vector repos = {
+        make_repo("a", "r1", 10, 10, "C++", "2026-01-01T00:00:00Z"),
+        make_repo("b", "r2", 20, 20, "C++", "2026-01-02T00:00:00Z"),
+    };
+
+    AnalysisOptions options;
+    options.top_n = 2;
+
+    RepositoryAnalyzer analyzer;
+    const auto result = analyzer.analyze(repos, options);
+    ASSERT_EQ(result.size(), 2U);
+    EXPECT_EQ(result[0].name, "r2");
+    EXPECT_EQ(result[1].name, "r1");
+}
+
+TEST(AnalyzerTest, TopNGreaterThanMatches)
 {
     const std::vector repos = {
         make_repo("a", "r1", 10, 10, "C++", "2026-01-01T00:00:00Z"),
@@ -151,12 +200,31 @@ TEST(AnalyzerTest, TopNFewerThanN)
     AnalysisOptions options;
     options.top_n = 10;
 
-    const auto result = analyze_repositories(repos, options);
+    RepositoryAnalyzer analyzer;
+    const auto result = analyzer.analyze(repos, options);
     EXPECT_EQ(result.size(), 2U);
 }
 
-TEST(AnalyzerTest, InvalidSortKeyThrows)
+TEST(AnalyzerTest, AnalyzeDoesNotMutateInput)
 {
-    std::vector<Repository> repos;
-    EXPECT_THROW(sort_repositories(repos, "invalid_key"), std::invalid_argument);
+    const std::vector repos = {
+        make_repo("z", "first", 10, 10, "C++", "2026-01-01T00:00:00Z"),
+        make_repo("a", "second", 300, 20, "Python", "2026-01-02T00:00:00Z"),
+        make_repo("m", "third", 200, 30, "C++", "2026-01-03T00:00:00Z"),
+    };
+
+    AnalysisOptions options;
+    options.min_stars = 100;
+    options.top_n = 1;
+
+    RepositoryAnalyzer analyzer;
+    const auto result = analyzer.analyze(repos, options);
+    ASSERT_EQ(result.size(), 1U);
+    EXPECT_EQ(result[0].name, "second");
+
+    // Verify source collection stayed intact in original order
+    ASSERT_EQ(repos.size(), 3U);
+    EXPECT_EQ(repos[0].name, "first");
+    EXPECT_EQ(repos[1].name, "second");
+    EXPECT_EQ(repos[2].name, "third");
 }

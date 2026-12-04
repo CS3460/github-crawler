@@ -2,23 +2,27 @@
 
 #include "repository.hpp"
 
-#include <string>
+#include <string_view>
 #include <vector>
 
-// Named comparison functions for sorting
-bool compare_by_stars(const Repository &a, const Repository &b);
-bool compare_by_forks(const Repository &a, const Repository &b);
-bool compare_by_updated(const Repository &a, const Repository &b);
+// Filters, deterministically sorts, and truncates repository collections.
+class RepositoryAnalyzer
+{
+public:
+    std::vector<Repository> analyze(const std::vector<Repository> &repositories,
+                                    const AnalysisOptions &options) const;
 
-// Filter helpers
-bool matches_filters(const Repository &r, const AnalysisOptions &options);
-std::vector<Repository> filter_repositories(const std::vector<Repository> &input,
-                                            const AnalysisOptions &options);
+    std::vector<Repository> filter(const std::vector<Repository> &repositories,
+                                   const AnalysisOptions &options) const;
 
-// Sorter helper
-void sort_repositories(std::vector<Repository> &repositories,
-                       const std::string &sort_key);
+    void sort(std::vector<Repository> &repositories,
+              std::string_view sort_key) const;
 
-// Complete analysis pipeline: Filter -> Sort -> Top N
-std::vector<Repository> analyze_repositories(const std::vector<Repository> &input,
-                                             const AnalysisOptions &options);
+private:
+    static bool matches_filters(const Repository &repo,
+                                const AnalysisOptions &options);
+    static bool compare_owner_and_name(const Repository &a, const Repository &b);
+    static bool compare_by_stars(const Repository &a, const Repository &b);
+    static bool compare_by_forks(const Repository &a, const Repository &b);
+    static bool compare_by_updated(const Repository &a, const Repository &b);
+};
