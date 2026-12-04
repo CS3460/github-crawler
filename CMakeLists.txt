@@ -27,6 +27,10 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 add_executable(github_crawler 
             src/main.cpp
+            src/command_line_parser.cpp
+            src/crawler_application.cpp
+            src/command_line_parser.hpp
+            src/crawler_application.hpp
             src/http_transport.cpp
             src/github_client.cpp
             src/repository_parser.cpp
@@ -131,3 +135,35 @@ target_link_libraries(test_github_client PRIVATE
     GTest::gtest_main
 )
 gtest_discover_tests(test_github_client WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+
+add_executable(test_command_line_parser
+    tests/test_command_line_parser.cpp
+    src/command_line_parser.cpp
+    src/repository.hpp
+    src/command_line_parser.hpp
+)
+target_include_directories(test_command_line_parser PRIVATE src)
+target_compile_features(test_command_line_parser PRIVATE cxx_std_20)
+target_compile_options(test_command_line_parser PRIVATE -Wall -Wextra -Wpedantic)
+target_link_libraries(test_command_line_parser PRIVATE GTest::gtest_main)
+gtest_discover_tests(test_command_line_parser WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+
+add_executable(test_crawler_application
+    tests/test_crawler_application.cpp
+    src/crawler_application.cpp
+    src/command_line_parser.cpp
+    src/github_client.cpp
+    src/repository_parser.cpp
+    src/repository_store.cpp
+    src/analyzer.cpp
+    src/reporter.cpp
+    src/exporter.cpp
+)
+target_include_directories(test_crawler_application PRIVATE src)
+target_compile_features(test_crawler_application PRIVATE cxx_std_20)
+target_compile_options(test_crawler_application PRIVATE -Wall -Wextra -Wpedantic)
+target_link_libraries(test_crawler_application PRIVATE
+    nlohmann_json::nlohmann_json
+    GTest::gtest_main
+)
+gtest_discover_tests(test_crawler_application WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
