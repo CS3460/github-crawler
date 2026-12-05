@@ -13,6 +13,10 @@ cmake -S . -B "$BUILD_DIR" \
 # Build using all available CPU cores
 cmake --build "$BUILD_DIR" --parallel
 
+# Run automated test suite
+ctest --test-dir "$BUILD_DIR" --output-on-failure
+
 echo ""
-echo "=== Build Complete ==="
+echo "=== Build & Tests Complete ==="
 echo "Run target with: ./${BUILD_DIR}/github_crawler"
+echo "Re-run tests with: ctest --test-dir ${BUILD_DIR} --output-on-failure"

@@ -1,152 +1,170 @@
 #include "exporter.hpp"
 
-#include <cstdlib>
+#include <gtest/gtest.h>
+#include <nlohmann/json.hpp>
+
+#include <cstdint>
 #include <filesystem>
 #include <fstream>
-#include <iostream>
-#include <nlohmann/json.hpp>
+#include <iterator>
 #include <string>
+#include <utility>
 #include <vector>
 
-#define TEST_ASSERT(cond, msg)                                                                                             \
-    do                                                                                                                     \
-    {                                                                                                                      \
-        if (!(cond))                                                                                                       \
-        {                                                                                                                  \
-            std::cerr << "Assertion failed: " << (msg) << " (" << #cond << ") at " << __FILE__ << ":" << __LINE__ << '\n'; \
-            std::exit(1);                                                                                                  \
-        }                                                                                                                  \
-    } while (false)
-
-Repository make_test_repo(std::string owner, std::string name, std::string desc,
-                          std::uint64_t stars, std::uint64_t forks, std::string lang,
-                          std::uint64_t size, std::string updated, std::string url)
+namespace
 {
-    Repository r;
-    r.owner = std::move(owner);
-    r.name = std::move(name);
-    r.description = std::move(desc);
-    r.stars = stars;
-    r.forks = forks;
-    r.language = std::move(lang);
-    r.size = size;
-    r.updated_at = std::move(updated);
-    r.url = std::move(url);
-    return r;
-}
+    struct TempFile
+    {
+        std::filesystem::path path;
 
-void test_export_json_validity()
+        explicit TempFile(const std::string &filename)
+            : path(std::filesystem::temp_directory_path() / filename)
+        {
+        }
+
+        ~TempFile()
+        {
+            std::error_code ec;
+            std::filesystem::remove(path, ec);
+        }
+    };
+
+    Repository make_test_repo(std::string owner, std::string name, std::string desc,
+                              std::uint64_t stars, std::uint64_t forks, std::string lang,
+                              std::uint64_t size, std::string updated, std::string url)
+    {
+        Repository r;
+        r.owner = std::move(owner);
+        r.name = std::move(name);
+        r.description = std::move(desc);
+        r.stars = stars;
+        r.forks = forks;
+        r.language = std::move(lang);
+        r.size = size;
+        r.updated_at = std::move(updated);
+        r.url = std::move(url);
+        return r;
+    }
+} // namespace
+
+// T12 — Export formats and errors
+TEST(ExporterTest, ExportJsonValidity)
 {
-    const std::filesystem::path temp_file = "test_export.json";
-    std::vector repos = {
+    TempFile temp("github_crawler_test_export.json");
+    const std::vector repos = {
         make_test_repo("owner1", "repo1", "First repo", 100, 10, "C++", 500, "2026-01-01T00:00:00Z", "https://github.com/owner1/repo1"),
         make_test_repo("owner2", "repo2", "Second repo", 200, 20, "Python", 800, "2026-02-01T00:00:00Z", "https://github.com/owner2/repo2"),
     };
 
-    const bool ok = Exporter::export_json(repos, temp_file);
-    TEST_ASSERT(ok, "export_json should return true");
+    Exporter exporter;
+    ASSERT_TRUE(exporter.export_json(repos, temp.path));
 
-    std::ifstream in(temp_file);
+    std::ifstream in(temp.path);
+    ASSERT_TRUE(in.is_open());
     nlohmann::json root;
     in >> root;
-    in.close();
-    std::filesystem::remove(temp_file);
 
-    TEST_ASSERT(root.is_array(), "Exported JSON must be an array");
-    TEST_ASSERT(root.size() == 2, "Exported JSON should have 2 elements");
-    TEST_ASSERT(root[0]["owner"] == "owner1", "First owner mismatch");
-    TEST_ASSERT(root[0]["stars"] == 100, "First stars mismatch");
-    TEST_ASSERT(root[1]["owner"] == "owner2", "Second owner mismatch");
-    TEST_ASSERT(root[1]["stars"] == 200, "Second stars mismatch");
-    std::cout << "PASS: test_export_json_validity\n";
+    ASSERT_TRUE(root.is_array());
+    ASSERT_EQ(root.size(), 2U);
+    EXPECT_EQ(root[0]["owner"], "owner1");
+    EXPECT_EQ(root[0]["stars"], 100U);
+    EXPECT_EQ(root[1]["owner"], "owner2");
+    EXPECT_EQ(root[1]["stars"], 200U);
 }
 
-void test_export_csv_validity()
+TEST(ExporterTest, ExportCsvEscapesCommasQuotesAndNewlines)
 {
-    const std::filesystem::path temp_file = "test_export.csv";
-    std::vector repos = {
-        make_test_repo("owner1", "repo1", "A \"cool\", simple project", 50, 5, "C++", 100, "2026-01-01T00:00:00Z", "https://github.com/owner1/repo1"),
+    TempFile temp("github_crawler_test_export.csv");
+    const std::vector repos = {
+        make_test_repo("owner1", "repo1", "A \"cool\", simple\nproject", 50, 5, "C++", 100, "2026-01-01T00:00:00Z", "https://github.com/owner1/repo1"),
     };
 
-    const bool ok = Exporter::export_csv(repos, temp_file);
-    TEST_ASSERT(ok, "export_csv should return true");
+    Exporter exporter;
+    ASSERT_TRUE(exporter.export_csv(repos, temp.path));
 
-    std::ifstream in(temp_file);
-    std::string header;
-    std::getline(in, header);
-    TEST_ASSERT(header == "owner,name,description,stars,forks,language,size,updated_at,url", "CSV header mismatch");
+    std::ifstream in(temp.path);
+    ASSERT_TRUE(in.is_open());
+    const std::string contents((std::istreambuf_iterator<char>(in)),
+                               std::istreambuf_iterator<char>());
 
-    std::string row;
-    std::getline(in, row);
-    in.close();
-    std::filesystem::remove(temp_file);
-
-    // Verify escaped double quotes inside description: "A ""cool"", simple project"
-    TEST_ASSERT(row.find("\"A \"\"cool\"\", simple project\"") != std::string::npos, "CSV escaping of quotes and commas failed");
-    std::cout << "PASS: test_export_csv_validity\n";
+    EXPECT_TRUE(contents.starts_with("owner,name,description,stars,forks,language,size,updated_at,url\n"));
+    EXPECT_NE(contents.find("\"A \"\"cool\"\", simple\nproject\""), std::string::npos);
 }
 
-void test_export_empty_collection()
+TEST(ExporterTest, ExportEmptyCollection)
 {
     const std::vector<Repository> empty;
-    const std::filesystem::path temp_json = "test_empty.json";
-    const std::filesystem::path temp_csv = "test_empty.csv";
+    TempFile temp_json("github_crawler_test_empty.json");
+    TempFile temp_csv("github_crawler_test_empty.csv");
 
-    TEST_ASSERT(Exporter::export_json(empty, temp_json), "Empty export_json failed");
-    std::ifstream in_json(temp_json);
-    nlohmann::json root;
-    in_json >> root;
-    in_json.close();
-    std::filesystem::remove(temp_json);
-    TEST_ASSERT(root.is_array() && root.empty(), "Empty JSON array expected");
+    Exporter exporter;
+    ASSERT_TRUE(exporter.export_json(empty, temp_json.path));
+    {
+        std::ifstream in_json(temp_json.path);
+        ASSERT_TRUE(in_json.is_open());
+        nlohmann::json root;
+        in_json >> root;
+        EXPECT_TRUE(root.is_array());
+        EXPECT_TRUE(root.empty());
+    }
 
-    TEST_ASSERT(Exporter::export_csv(empty, temp_csv), "Empty export_csv failed");
-    std::ifstream in_csv(temp_csv);
-    std::string line;
-    std::getline(in_csv, line);
-    TEST_ASSERT(line == "owner,name,description,stars,forks,language,size,updated_at,url", "CSV header expected");
-    TEST_ASSERT(!std::getline(in_csv, line), "No data rows expected for empty collection");
-    in_csv.close();
-    std::filesystem::remove(temp_csv);
-
-    std::cout << "PASS: test_export_empty_collection\n";
+    ASSERT_TRUE(exporter.export_csv(empty, temp_csv.path));
+    {
+        std::ifstream in_csv(temp_csv.path);
+        ASSERT_TRUE(in_csv.is_open());
+        std::string line;
+        std::getline(in_csv, line);
+        EXPECT_EQ(line, "owner,name,description,stars,forks,language,size,updated_at,url");
+        EXPECT_FALSE(static_cast<bool>(std::getline(in_csv, line)));
+    }
 }
 
-void test_export_dispatcher_extension_detection()
+TEST(ExporterTest, ExportFormatAutoExtensionAndExplicitOverride)
 {
-    std::vector repos = {
+    const std::vector repos = {
         make_test_repo("owner1", "repo1", "desc", 10, 1, "C++", 10, "2026-01-01T00:00:00Z", "https://url"),
     };
 
-    const std::filesystem::path temp_csv = "test_dispatch.csv";
-    const std::filesystem::path temp_json = "test_dispatch.json";
+    TempFile temp_csv("github_crawler_test_dispatch.csv");
+    TempFile temp_json("github_crawler_test_dispatch.json");
+    TempFile temp_override("github_crawler_test_override.csv");
 
-    TEST_ASSERT(Exporter::export_repositories(repos, temp_csv), "Dispatch to CSV failed");
-    std::ifstream in_csv(temp_csv);
-    std::string header;
-    std::getline(in_csv, header);
-    in_csv.close();
-    std::filesystem::remove(temp_csv);
-    TEST_ASSERT(header.starts_with("owner,name"), "Expected CSV format when extension is .csv");
+    Exporter exporter;
+    ASSERT_TRUE(exporter.export_repositories(repos, temp_csv.path));
+    {
+        std::ifstream in_csv(temp_csv.path);
+        ASSERT_TRUE(in_csv.is_open());
+        std::string header;
+        std::getline(in_csv, header);
+        EXPECT_TRUE(header.starts_with("owner,name"));
+    }
 
-    TEST_ASSERT(Exporter::export_repositories(repos, temp_json), "Dispatch to JSON failed");
-    std::ifstream in_json(temp_json);
-    nlohmann::json root;
-    in_json >> root;
-    in_json.close();
-    std::filesystem::remove(temp_json);
-    TEST_ASSERT(root.is_array(), "Expected JSON format when extension is .json");
+    ASSERT_TRUE(exporter.export_repositories(repos, temp_json.path));
+    {
+        std::ifstream in_json(temp_json.path);
+        ASSERT_TRUE(in_json.is_open());
+        nlohmann::json root;
+        in_json >> root;
+        EXPECT_TRUE(root.is_array());
+    }
 
-    std::cout << "PASS: test_export_dispatcher_extension_detection\n";
+    ASSERT_TRUE(exporter.export_repositories(repos, temp_override.path, "json"));
+    {
+        std::ifstream in_override(temp_override.path);
+        ASSERT_TRUE(in_override.is_open());
+        nlohmann::json root;
+        in_override >> root;
+        EXPECT_TRUE(root.is_array());
+        EXPECT_EQ(root.size(), 1U);
+    }
 }
 
-int main()
+TEST(ExporterTest, ExportToUnwritablePathReturnsFalse)
 {
-    std::cout << "=== Running Exporter Tests ===\n";
-    test_export_json_validity();
-    test_export_csv_validity();
-    test_export_empty_collection();
-    test_export_dispatcher_extension_detection();
-    std::cout << "All Exporter tests passed successfully!\n";
-    return 0;
+    Exporter exporter;
+    const auto unwritable = std::filesystem::temp_directory_path() /
+                            "github_crawler_nonexistent_dir_67890" / "out.json";
+    EXPECT_FALSE(exporter.export_json({}, unwritable));
+    EXPECT_FALSE(exporter.export_csv({}, unwritable));
+    EXPECT_FALSE(exporter.export_repositories({}, unwritable, "json"));
 }

@@ -10,7 +10,7 @@ std::vector<Repository> RepositoryParser::parse(const std::string &body)
 {
     using json = nlohmann::json;
     const json root = json::parse(body);
-    if (!root.contains("items") || !root.at("items").is_array())
+    if (!root.is_object() || !root.contains("items") || !root.at("items").is_array())
     {
         throw std::runtime_error("GitHub response does not contain a repository items array.");
     }
@@ -19,15 +19,20 @@ std::vector<Repository> RepositoryParser::parse(const std::string &body)
     repositories.reserve(root.at("items").size());
     for (const auto &item : root.at("items"))
     {
+        if (!item.is_object())
+        {
+            throw std::runtime_error("GitHub repository item must be a JSON object.");
+        }
+
         Repository repository;
         repository.owner = item.at("owner").at("login").get<std::string>();
         repository.name = item.at("name").get<std::string>();
-        repository.description = item.at("description").is_null()
+        repository.description = (!item.contains("description") || item.at("description").is_null())
                                      ? ""
                                      : item.at("description").get<std::string>();
         repository.stars = item.at("stargazers_count").get<std::uint64_t>();
         repository.forks = item.at("forks_count").get<std::uint64_t>();
-        repository.language = item.at("language").is_null()
+        repository.language = (!item.contains("language") || item.at("language").is_null())
                                   ? ""
                                   : item.at("language").get<std::string>();
         repository.size = item.at("size").get<std::uint64_t>();

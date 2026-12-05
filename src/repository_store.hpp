@@ -2,11 +2,18 @@
 
 #include "repository.hpp"
 
-#include <string>
+#include <filesystem>
 #include <vector>
 
-// Print a collection of repositories to sout.
-void print_repositories(const std::vector<Repository> &repositories);
+// Reads analysis datasets and saves crawled repositories in JSON-array format.
+class RepositoryStore
+{
+public:
+    // Loads repository records from a JSON array file.
+    // Throws std::runtime_error if the file cannot be opened, is malformed JSON, or is not an array.
+    std::vector<Repository> load(const std::filesystem::path &path) const;
 
-// Save a collection of repositories to a JSON file at the specified path.
-bool save_repositories(const std::vector<Repository> &repositories, const std::string &path);
+    // Saves repository records to a JSON array file at the specified path.
+    bool save(const std::vector<Repository> &repositories,
+              const std::filesystem::path &path) const;
+};
